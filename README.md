@@ -1,214 +1,63 @@
-# Echo Reseed Server
+# Echo Test Server
 
-A private I2P network reseed server built with Actix Web and SQLite. This server provides endpoints for routers to obtain static keys, upload router information, and download netDb entries.
+This is a minimal Actix Web service that exposes a health endpoint and streams a single file located at `assets/file1`. It’s handy for testing large HTTP downloads without the overhead of a full reseed implementation.
 
 ## Features
 
-- **Static Key & Signing Key Endpoint**: Routers can retrieve static and signing keys
-- **Router Info Upload**: Routers can upload their router information (IP, keys, router-info data)
-- **NetDb Download**: Download netDb entries for network discovery
-- **Database Storage**: SQLite database to store router information and netDb entries
-- **RESTful API**: Clean HTTP API endpoints for all operations
+- `GET /health` returns a simple JSON health report.
+- `GET /file1` streams `assets/file1` via `NamedFile`, so files larger than 1 GB download without loading fully into RAM.
+- Logging via `env_logger` and `log`.
 
-## API Endpoints
+## Endpoints
 
-### Health Check
-```
-GET /health
-```
-Returns server health status.
-
-### Get Keys
-```
-GET /api/v1/keys
-```
-Returns static key and signing key for routers.
-
-**Response:**
+### `GET /health`
+Responds with:
 ```json
 {
-  "static_key": "static_key_placeholder",
-  "signing_key": "signing_key_placeholder"
+  "status": "healthy",
+  "service": "echo-reseed-server"
 }
 ```
 
-### Upload Router Info
-```
-POST /api/v1/router-info
-```
-Upload router information including IP address, static key, signing key, and optional router-info data.
+### `GET /file1`
+Streams `assets/file1` and sets `Content-Disposition: attachment; filename="file1"`. Because it uses Actix’s `NamedFile`, the server can serve multi‑gigabyte files without buffering them entirely.
 
-**Request Body:**
-```json
-{
-  "ip_address": "192.168.1.100",
-  "static_key": "base64_encoded_static_key",
-  "signing_key": "base64_encoded_signing_key",
-  "router_info_data": "optional_router_info_data"
-}
-```
-
-**Response:**
-```json
-{
-  "status": "created",
-  "router_id": "uuid",
-  "ip_address": "192.168.1.100"
-}
-```
-
-### Download NetDb
-```
-GET /api/v1/netdb
-```
-Download all netDb entries.
-
-**Response:**
-```json
-{
-  "entries": ["netdb_data_1", "netdb_data_2"],
-  "count": 2
-}
-```
-
-### List Routers
-```
-GET /api/v1/routers
-```
-List all registered routers.
-
-**Response:**
-```json
-{
-  "routers": [
-    {
-      "id": "uuid",
-      "ip_address": "192.168.1.100",
-      "static_key": "base64_key",
-      "signing_key": "base64_key",
-      "router_info_data": "data",
-      "created_at": "2023-01-01T00:00:00Z",
-      "updated_at": "2023-01-01T00:00:00Z"
-    }
-  ],
-  "count": 1
-}
+Example download:
+```bash
+curl -OJ http://localhost:8081/file1
 ```
 
 ## Installation & Setup
 
 ### Prerequisites
-
 - Rust 1.70+ (install from [rustup.rs](https://rustup.rs/))
-- SQLite3
 
-### Building
-
-1. Clone or download this project
-2. Build the project:
+### Build
 ```bash
-cargo build --release
+cargo build
 ```
 
-### Running
-
-1. Run the server:
+### Run
 ```bash
 cargo run
 ```
 
-The server will start on `http://0.0.0.0:8080`
-
-2. For production, run the release binary:
-```bash
-./target/release/echo-reseed
-```
-
-### Database
-
-The server uses SQLite and will automatically create the database file `echo_reseed.db` in the current directory when first run. The database schema is automatically applied via migrations.
+The server listens on `http://0.0.0.0:8081`. Ensure `assets/file1` exists (or update `download_file1` in `src/handlers.rs` to point elsewhere) before starting.
 
 ## Configuration
 
-### Environment Variables
-
-- `RUST_LOG`: Set log level (default: `info`)
-  - Example: `RUST_LOG=debug cargo run`
-
-### Database Configuration
-
-The database URL is currently hardcoded to `sqlite:./echo_reseed.db`. To change this:
-
-1. Modify the `database_url` variable in `src/main.rs`
-2. Supported formats:
-   - SQLite: `sqlite:./path/to/database.db`
-   - PostgreSQL: `postgres://user:pass@localhost/dbname`
-   - MySQL: `mysql://user:pass@localhost/dbname`
-
-## Development
-
-### Project Structure
-
-```
-src/
-├── main.rs          # Application entry point and server setup
-├── models.rs        # Data models and serialization
-├── database.rs      # Database operations and connection
-└── handlers.rs      # HTTP request handlers
-
-migrations/
-└── 001_initial.sql  # Database schema migration
-```
-
-### Adding New Endpoints
-
-1. Add the route in `src/main.rs`
-2. Implement the handler in `src/handlers.rs`
-3. Add any new models to `src/models.rs` if needed
-
-### Database Migrations
-
-To add new migrations:
-
-1. Create a new file in `migrations/` with the next number (e.g., `002_add_new_table.sql`)
-2. Add your SQL schema changes
-3. The migration will run automatically on server startup
-
-## Security Considerations
-
-- **Key Management**: Currently uses placeholder keys. Implement proper key generation and rotation
-- **Authentication**: No authentication is implemented. Add API keys or other auth mechanisms for production
-- **Input Validation**: Add proper validation for IP addresses and key formats
-- **Rate Limiting**: Consider adding rate limiting to prevent abuse
-- **HTTPS**: Use HTTPS in production environments
+- **Logging**: set `RUST_LOG=debug cargo run` (or any other level) to adjust verbosity.
+- **Host/port**: modify the `HttpServer::bind` call in `src/main.rs`.
+- **File path/name**: edit `download_file1` in `src/handlers.rs` if you want to serve a different asset or expose multiple files.
 
 ## Testing
 
-Test the API endpoints using curl or any HTTP client:
-
 ```bash
 # Health check
-curl http://localhost:8080/health
+curl http://localhost:8081/health
 
-# Get keys
-curl http://localhost:8080/api/v1/keys
-
-# Upload router info
-curl -X POST http://localhost:8080/api/v1/router-info \
-  -H "Content-Type: application/json" \
-  -d '{
-    "ip_address": "192.168.1.100",
-    "static_key": "test_static_key",
-    "signing_key": "test_signing_key"
-  }'
-
-# Download netdb
-curl http://localhost:8080/api/v1/netdb
-
-# List routers
-curl http://localhost:8080/api/v1/routers
+# Download the file
+curl -OJ http://localhost:8081/file1
 ```
 
-## License
-
-This project is provided as-is for educational and development purposes.
+If both commands succeed, the service is running and the asset streams end-to-end.
